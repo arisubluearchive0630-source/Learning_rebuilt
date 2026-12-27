@@ -102,3 +102,11 @@ __pycache__/
 !/docs/
 !/docs/reduction.png
 !/docs/transpose.png
+
+# Public site build inputs only. Generated course and audio remain local.
+/public/
+!/netlify.toml
+!/web/
+!/web/build.py
+!/web/classroom.html
+!/web/classroom.js

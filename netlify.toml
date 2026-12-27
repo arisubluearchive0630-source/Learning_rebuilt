@@ -1,0 +1,18 @@
+[build]
+  command = "python3 web/build.py"
+  publish = "public"
+
+[context.deploy-preview]
+  command = "python3 web/build.py"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/audio/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
