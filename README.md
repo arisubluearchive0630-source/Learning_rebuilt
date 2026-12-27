@@ -2,13 +2,15 @@
 
 一套能在浏览器中离线播放的数学白板。讲到分式，笔尖先写分母，读到“分之”再画横线。讲到约分，白板会划掉相同的因子。拖回上一秒，板书、批注和语音一起回到那一步。
 
-**[下载 12 月 25 日高数示范课 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)**　·　[发布说明](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
+**[在线试听 12 月 25 日示范课](https://voteaching.netlify.app/)**　·　[下载离线包 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)　·　[发布说明](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
 
 ![示范课第 4 帧，分子和分母中的 1+x 随讲解依次被划去](docs/reduction.png)
 
 ## 先听一节课
 
-**普通电脑即可播放。** 下载上面的听课包，完整解压，用桌面 Chrome 或 Edge 打开 `白板.html`，点击「打开课程目录」，选择解压后的 **课程** 文件夹。如果浏览器阻止自动播放，点一下播放。无需安装 Python、CUDA 或模型。
+**[在线听课](https://voteaching.netlify.app/)**　点「开始试听」，或先用菜单选择起始步骤。再次点「课程目录」可跳转到其他步骤。手机建议横屏。
+
+**离线听课**　下载上面的听课包，完整解压，用桌面 Chrome 或 Edge 打开 `白板.html`，点击「打开课程目录」，选择解压后的 **课程** 文件夹。如果浏览器阻止自动播放，点一下播放。无需安装 Python、CUDA 或模型。
 
 - 这节课讲分部积分、假分式、部分分式和循环积分。全程 14 帧，52 段合成讲解，板书时间约 14 分 13 秒，另有换页倒计时。
 - 第 4 帧看约分，第 8 帧看代入与消项，第 13 帧看右边的 −4I 如何变成左边的 +4I。可拖动进度、切换倍速或点「不理解？」暂停查看提示。
@@ -117,6 +119,12 @@ node 检查课程.cjs $v2
 - **本机依赖**。本地制作目录约 12 GB，含模型、参考音与运行环境。开发机使用外部 Python 环境中的部分依赖，换电脑时请按上文重新安装。听课包没有这项依赖。
 - 默认音色来自本地参考音，情绪使用语气参考 WAV。工作台关闭 QwenEmotion 文本情绪模型，未包含其独立权重。语音合成可能出现数学读法、停顿或音色偏差，需要试听。更换音色会触发参考特征重算。
 - 字级时间来自 FunASR 的声学估计。相同录音重新运行也可能得到略有变化的边界，尤其注意英文缩写和密集的分式。短语内多个字形共用有限时长，个别复杂公式仍可能写得较快。动态变形由作者明确编排，程序不会自动判定数学等价性。
+
+## 网页版自动部署
+
+推送到 `main` 后，Netlify 自动运行 [构建脚本](web/build.py)，仅发布生成的 `public/`。播放器从当前提交构建，示范课固定取自 GitHub Releases 的 v1.0.0 附件。脚本核对 ZIP 的 SHA-256 和每段 WAV 的哈希，构建完成后网站独立提供音频。更新示范课时，先发布新的公开听课包，再更新脚本中的 URL 和 DIGEST。
+
+本地运行 `python web/build.py` 后，用 `python -m http.server 8080 --bind 127.0.0.1 --directory public` 预览，访问 `http://127.0.0.1:8080/`。如果已下载指定版本的听课包，可将 ZIP 文件路径作为构建脚本的第一个参数。无需在仓库中填写平台令牌。
 
 ## 本地资源与 Git
 
