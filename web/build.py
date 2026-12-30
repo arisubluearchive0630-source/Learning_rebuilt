@@ -42,7 +42,7 @@ def build(archive):
     output('course.json', json.dumps(demo, ensure_ascii=False, separators=(',', ':')).encode())
     for name in ['LICENSE', 'NOTICE.md', 'katex/LICENSE', 'katex/katex.min.css',
                  'katex/katex.min.js', 'katex/白板字形.js', '公式书写.js',
-                 '教师动作.js', '环境音.js', '动态推导.js']:
+                 '教师动作.js', '环境音.js', '动态推导.js', 'version.txt', '版本更新.js']:
         output(name, (ROOT/name).read_bytes())
     for font in (ROOT/'katex/fonts').glob('KaTeX_*.woff2'):
         output('katex/fonts/' + font.name, font.read_bytes())

@@ -18,7 +18,7 @@ def package(source):
     folder = (source.parent / audio).resolve()
     folder.relative_to(source.parent.resolve())
     files = {}
-    for filename in ('白板.html', '环境音.js', '教师动作.js', '公式书写.js', '动态推导.js'):
+    for filename in ('白板.html', '环境音.js', '教师动作.js', '公式书写.js', '动态推导.js', 'version.txt', '版本更新.js'):
         files[filename] = ROOT / filename
     for name in ('LICENSE', 'NOTICE.md', 'katex/LICENSE', 'katex/katex.min.css',
                  'katex/katex.min.js', 'katex/白板字形.js', 'IndexTTS2/LICENSE',

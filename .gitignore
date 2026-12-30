@@ -9,6 +9,8 @@
 !/.github/workflows/
 !/.github/workflows/release.yml
 !/.github/build_release.py
+!/version.txt
+!/版本更新.js
 !/格式说明.md
 !/.agents/
 !/.agents/skills/

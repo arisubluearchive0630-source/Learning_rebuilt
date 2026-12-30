@@ -15,6 +15,7 @@ DEMO = REPO + "/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip"
 DEMO_SHA256 = "e2ffbc3a21e62e53ef7d19e79ea57a236dd9d711a190f590a06b3e8258d53bea"
 PLAYER = (
     "白板.html", "环境音.js", "教师动作.js", "公式书写.js", "动态推导.js",
+    "version.txt", "版本更新.js",
     "LICENSE", "NOTICE.md", "katex/LICENSE", "katex/katex.min.css",
     "katex/katex.min.js", "katex/白板字形.js", "IndexTTS2/LICENSE", "IndexTTS2/LICENSE_ZH.txt",
 )
@@ -32,11 +33,29 @@ def commit_list(ref):
     return "\n".join(lines) or "此范围没有新提交。"
 
 
-def build(version, local_demo):
+def validate_version(version):
     if not VERSION.fullmatch(version):
         raise ValueError("版本号必须为 v主版本.次版本.修订号，例如 v1.1.0")
     if version in git("tag", "--list", version).splitlines():
         raise ValueError(f"{version} 标签已存在，请指定新版本号")
+
+
+def write_version(version):
+    validate_version(version)
+    player = ROOT / "白板.html"
+    html = player.read_bytes()
+    updated, count = re.subn(rb'(<meta name="voteaching-version" content=")[^"]+(">)',
+                             lambda m: m[1] + version.encode("ascii") + m[2], html)
+    if count != 1:
+        raise ValueError("白板必须包含唯一的版本标记")
+    player.write_bytes(updated)
+    (ROOT / "version.txt").write_bytes(version.encode("ascii") + b"\n")
+
+
+def build(version, local_demo):
+    validate_version(version)
+    if git("show", "HEAD:version.txt").strip() != version:
+        raise ValueError("请先用 --write-version 更新版本并提交")
     ancestors = git("tag", "--merged", "HEAD", "--sort=-version:refname").splitlines()
     previous = next((tag for tag in ancestors if VERSION.fullmatch(tag)), None)
     head = git("rev-parse", "HEAD").strip()
@@ -90,5 +109,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
     parser.add_argument("--demo", type=Path, help="使用已下载的公开示范课 ZIP 进行离线验证")
+    parser.add_argument("--write-version", action="store_true", help="只更新白板和版本文件")
     args = parser.parse_args()
-    build(args.version, args.demo)
+    if args.write_version:
+        write_version(args.version)
+    else:
+        build(args.version, args.demo)

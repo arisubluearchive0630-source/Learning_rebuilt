@@ -152,7 +152,9 @@ if ($LASTEXITCODE) { throw '编译失败' }
 
 ## 发布新版本
 
-在 GitHub 仓库打开 **Actions → 发布 VoTeaching → Run workflow**，选择 `main` 并填写版本号，例如 `v1.1.0`。工作流会为触发时的提交创建标签和 Release，已有标签的版本号会被拒绝。
+在 GitHub 仓库打开 **Actions → 发布 VoTeaching → Run workflow**，选择 `main` 并填写版本号，例如 `v1.1.0`。工作流会把版本号写入 `version.txt` 和离线白板的版本标记，提交到 `main`，再为该提交创建标签和 Release。已有标签的版本号会被拒绝。
+
+白板联网时会检查 GitHub 最新 Release。检测到版本差异后会显示发布说明和「前往 GitHub 更新」链接，用户可从 Release 下载新版。
 
 发布说明列出上一个可追溯版本标签之后的提交，并附有完整历史 `COMMITS.md`，其中每条记录都链接到对应提交。每次发布还会附上由当前播放器和公开示范课录音组成的离线 ZIP，以及校验文件 `SHA256SUMS.txt`。工作流定义见 [release.yml](.github/workflows/release.yml)。
 
