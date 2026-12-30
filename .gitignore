@@ -103,6 +103,7 @@ __pycache__/
 !/docs/
 !/docs/reduction.png
 !/docs/transpose.png
+!/docs/VoiceTable.png
 
 # Public site build inputs only. Generated course and audio remain local.
 /public/
