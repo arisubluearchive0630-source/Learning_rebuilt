@@ -8,6 +8,7 @@ import random
 import re
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 EXP_ROOT = Path(__file__).resolve().parent
@@ -19,6 +20,32 @@ _defaults = json.loads(_defaults_file.read_text("utf-8-sig")) if _defaults_file.
 DEFAULT_VOICE = SAMPLES / _defaults.get("voice", "voice.wav")
 DEFAULT_STYLE = SAMPLES / _defaults.get("style", "style.wav")
 DEFAULT_OUT_ROOT = EXP_ROOT / "配音输出"
+
+
+@contextmanager
+def guard_console_output():
+    """Prevent classic conhost mouse selection from blocking synchronous progress writes."""
+    if os.name != "nt":
+        yield
+        return
+
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetStdHandle.restype = wintypes.HANDLE
+    handle = wintypes.HANDLE(kernel.GetStdHandle(-10))  # STD_INPUT_HANDLE
+    quick_edit, extended = 0x0040, 0x0080
+    original = wintypes.DWORD()
+    # Redirected input or an unsupported console must not prevent synthesis.
+    changed = (kernel.GetConsoleMode(handle, ctypes.byref(original))
+               and original.value & quick_edit
+               and kernel.SetConsoleMode(handle, (original.value | extended) & ~quick_edit))
+    try:
+        yield
+    finally:
+        if changed:
+            current = wintypes.DWORD()
+            if kernel.GetConsoleMode(handle, ctypes.byref(current)):
+                kernel.SetConsoleMode(handle, current.value | extended | quick_edit)
 
 
 def set_console_title(title: str) -> None:
@@ -737,4 +764,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    with guard_console_output():
+        raise SystemExit(main())
