@@ -91,7 +91,9 @@ pwsh -File ./启动语音工作台.ps1 --text "先看分子，再看分母。" -
 $d = '课程/示例课'
 $v1 = "$d/示例课.json"
 $v2 = "$d/示例课_V2_完整版.json"
-node 检查课程.cjs $v1
+$check = './.agents/skills/voteaching/校验课程.py'
+& $py -X utf8 $check --draft $v1
+if ($LASTEXITCODE) { throw '请先修正讲稿' }
 pwsh -File ./启动语音工作台.ps1 --course $v1 --style none --hold-seconds 5
 ```
 
@@ -104,11 +106,14 @@ pwsh -File ./启动语音工作台.ps1 --course $v1 --style none --hold-seconds 
 再按实听短语和字级时间编写 `课程/示例课/动作.json`，将 `name` 设为「完整版」，然后编译并校验。
 
 ```powershell
+& $py -X utf8 $check --source $v1 "$d/动作.json"
+if ($LASTEXITCODE) { throw '请先修正动作源' }
 & $py -X utf8 编译课程.py $v1 .alignment/示例课.json "$d/动作.json"
-node 检查课程.cjs $v2
+if ($LASTEXITCODE) { throw '编译失败' }
+& $py -X utf8 $check --source $v1 $v2
 ```
 
-用白板「打开课程目录」有声回放整节课，确认板书和批注跟得上讲解后再打包。
+[结构校验](WORKFLOW.md#json-结构校验)通过后，用白板「打开课程目录」有声回放整节课，确认板书和批注跟得上讲解后再打包。
 
 ```powershell
 & $py -X utf8 打包听课.py $v2

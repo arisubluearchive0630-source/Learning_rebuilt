@@ -25,7 +25,7 @@
 
 ### 2. 生成并检查整课音频
 
-先用 `node 检查课程.cjs "<V1路径>"` 校验，再按[常用启动方式](#常用启动方式)用 `--course` 合成整节课。工作台内部逐句合成，再拼成 `audio_hide/<课名>/<课名>_完整讲课.wav`。保留同目录的分句 WAV 和 `manifest.json`，后续对齐和播放仍要用它们。
+先按 [JSON 结构校验](#json-结构校验)以 `--draft` 模式检查 V1 讲稿，通过后再按[常用启动方式](#常用启动方式)用 `--course` 合成整节课。工作台内部逐句合成，再拼成 `audio_hide/<课名>/<课名>_完整讲课.wav`。保留同目录的分句 WAV 和 `manifest.json`，后续对齐和播放仍要用它们。
 
 确认 `status.json` 已完成、`done` 与 `total` 和讲稿句数一致。核对清单中每个分段的顺序、文件及起止时间，确认整课 WAV 能解码到最后一句。此时先交付一份可独立试听的声音版本。
 
@@ -48,6 +48,33 @@ AI 实际读取整课 WAV，顺序听完全部内容。单次输入有时长限�
 1. 根据听课记录补充 V1 的公式与布局，再按下文 V2 流程对齐并编写动作源。讲到哪个符号才写哪个符号，解释原因时指向已写内容，停顿时允许画面静止。移项、约分和代入都要等来源写完再动。
 2. 区分整课、分句和帧内时间。`manifest.segments` 的 `start_sec` 是分句在整课 WAV 中的起点。**句内毫秒 ≈ (整课秒数 − start_sec) × 1000**，加上该句在 V1 的 `cues` 起始毫秒即为帧内时间。清单的帧号和句号从 1 开始，动作的 `cue` 从 0 开始。整课拼接停顿、白板留白和翻页倒计时各自独立，不能直接把整课时间填入帧内动作。
 3. 以实听短语选 `anchor`、`through` 和 `parts`，用对齐结果细化落笔时间。编译校验后从头有声回放，逐句核对是否提前写出答案、落笔滞后、批注错位或翻页截音。画面问题优先改动作，保留已听过的录音。
+
+## JSON 结构校验
+
+每次生成或修改讲稿、动作源、成品 JSON 后，运行技能目录中的 [校验课程.py](.agents/skills/voteaching/校验课程.py)。在项目根目录按当前阶段执行对应的命令。脚本只读文件，使用 Python 标准库，检查 V1 和 V2 时还会调用 Node.js 运行 [检查课程.cjs](检查课程.cjs)，复用播放器和 KaTeX 的实际规则。
+
+```powershell
+$check = './.agents/skills/voteaching/校验课程.py'
+$v1 = '课程/示例课/示例课.json'
+
+# 配音前，仅此阶段允许纯讲稿
+python -X utf8 $check --draft $v1
+
+# 通听、补全公式并编写动作后，编译前检查动作源
+python -X utf8 $check --source $v1 '课程/示例课/动作.json'
+
+# 编译完成后，对照原课检查整节课
+python -X utf8 $check --source $v1 '课程/示例课/示例课_V2_完整版.json'
+```
+
+**每次检查通过后再进入下一步。** 退出码为 0 表示通过，非 0 时按报错修正源文件并重跑。路径如 `$.frames[2].actions[0].type` 指第 3 帧第 1 个动作的类型。脚本会逐帧报告首个结构问题，修复后可能发现后续问题。
+
+- **讲稿** 必须有可朗读的 `cues`。检查 JSON 语法、重复键、必填字段、未知字段和版本。`--draft` 只用于 V1，不能用于动作源或 V2。
+- **动作源** 检查动作、推导类型、逐字模式、书写顺序和引用。使用 `--source` 时对照 V1 核对帧数、公式数、语句下标和短语。编译后的 V2 还要检查时间重叠、字级对齐、推导字形和公式语法。
+- **动画覆盖** 整课没有动画时失败。仅有静态文字、讲稿或原地不动的光点不算动画。V1 公式会自动书写，V2 需要对应的 `write`。若只有个别帧静止，脚本列出帧号，回放确认是否有意停笔。
+- **整课与片段** `--source` 要求覆盖全部原课，成品还会核对每帧的句序和原文。单独检查旧课或有意制作的片段可省略该参数，例如 `python -X utf8 $check 最小课程.json`。片段检查通过不能证明整课完整。
+
+结构校验不检查真实读音、画面遮挡或教学内容是否正确。通过后仍需有声回放。
 
 ## V1 课程 JSON 字段
 
@@ -228,8 +255,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ".\启动语音工作台.ps1" --te
 $course = '课程/示例课/示例课.json'
 $py = './IndexTTS2/.venv/Scripts/python.exe'
 & $py -X utf8 语音对齐.py $course .alignment/示例课.json
+if ($LASTEXITCODE) { throw '请先修正语音对齐问题' }
+$check = './.agents/skills/voteaching/校验课程.py'
+& $py -X utf8 $check --source $course 课程/示例课/动作.json
+if ($LASTEXITCODE) { throw '请先修正动作源' }
 & $py -X utf8 编译课程.py $course .alignment/示例课.json 课程/示例课/动作.json
-node 检查课程.cjs '课程/示例课/示例课_V2_完整版.json'
+if ($LASTEXITCODE) { throw '编译失败，请勿沿用旧版成品' }
+& $py -X utf8 $check --source $course '课程/示例课/示例课_V2_完整版.json'
 ~~~
 
 FunASR 1.2.7 和依赖位于 .alignment/lib。模型为 iic/speech_timestamp_prediction-v1-16k-offline，位于 .alignment/model。语音对齐.py 在 CPU 上读取单声道 WAV，使用预测器根据声学特征和给定字数估计边界。汉字、英文字母和数字逐个计数，忽略标点和空格。缩写、数学读法和漏读可能使锚点偏移。缓存带原文和录音 SHA-256，编译时检查二者是否匹配。
@@ -250,7 +282,7 @@ FunASR 1.2.7 和依赖位于 .alignment/lib。模型为 iic/speech_timestamp_pre
 
 marks 第三项是从当前书写游标起第几个相同字形，默认 1。初始游标在公式首字之后，每次命中后从下一个字形继续找。它和批注的 symbolIndex（从整式第 0 个同名字形起算）不同。through 在 anchor 起点之后含起点取首次匹配，词组重复时用更完整的短语。提早讲出结果的静态文字应改成问题，推导留到语音讲到时再写。
 
-- 编译后检查输出帧数等于预期。编译器允许只生成前几帧，完整迁移要核对动作数组长度。执行检查课程.cjs，逐项解决时间重叠、缺失短语与公式语法报错。
+- 编译器允许只生成前几帧，整课交付前必须用 `校验课程.py --source` 对照 V1 检查成品。逐项解决时间重叠、缺失短语与公式语法报错。
 - 在浏览器逐帧验证落笔、批注和拖动回看。检查控制台是否提示未匹配字形，特别注意 KaTeX 的减号 −、长箭头 ⟹。过密的书写段可前移起点、延长收笔时间或拆行。
 - 用白板打开目录试听，重点核对第 2 帧移项、第 6 帧乘积求导、第 8 帧代入负数、第 13 帧移项及末帧。检查定位、倍速和换页。视觉时间点通过检查后，仍需听音核实数学词组的实际读法。
 
@@ -263,8 +295,13 @@ marks 第三项是从当前书写游标起第几个相同字形，默认 1。初
 ```powershell
 $d='课程/示例课'
 $v="$d/示例课_V2_完整版.json"
+$check='./.agents/skills/voteaching/校验课程.py'
+python -X utf8 $check --source "$d/示例课.json" "$d/动作.json"
+if ($LASTEXITCODE) { throw '请先修正动作源' }
 python -X utf8 编译课程.py "$d/示例课.json" .alignment/示例课.json 课程/示例课/动作.json
-node 检查课程.cjs $v
+if ($LASTEXITCODE) { throw '编译失败' }
+python -X utf8 $check --source "$d/示例课.json" $v
+if ($LASTEXITCODE) { throw '请先修正课程' }
 New-Item -ItemType Directory -Force 配音输出 | Out-Null
 node 导出逐字谱.cjs $v 配音输出/示例课逐字板书.tsv
 ```
