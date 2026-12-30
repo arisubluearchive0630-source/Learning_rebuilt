@@ -5,6 +5,10 @@
 !/README.md
 !/WORKFLOW.md
 !/AGENTS.md
+!/.github/
+!/.github/workflows/
+!/.github/workflows/release.yml
+!/.github/build_release.py
 !/格式说明.md
 !/.agents/
 !/.agents/skills/

@@ -150,6 +150,12 @@ if ($LASTEXITCODE) { throw '编译失败' }
 
 推送到 `main` 后，Netlify 自动运行 [构建脚本](web/build.py)，仅发布生成的 `public/`。播放器从当前提交构建，示范课固定取自 GitHub Releases 的 v1.0.0 附件。脚本核对 ZIP 的 SHA-256 和每段 WAV 的哈希，构建完成后网站独立提供音频。更新示范课时，先发布新的公开听课包，再更新脚本中的 URL 和 DIGEST。
 
+## 发布新版本
+
+在 GitHub 仓库打开 **Actions → 发布 VoTeaching → Run workflow**，选择 `main` 并填写版本号，例如 `v1.1.0`。工作流会为触发时的提交创建标签和 Release，已有标签的版本号会被拒绝。
+
+发布说明列出上一个可追溯版本标签之后的提交，并附有完整历史 `COMMITS.md`，其中每条记录都链接到对应提交。每次发布还会附上由当前播放器和公开示范课录音组成的离线 ZIP，以及校验文件 `SHA256SUMS.txt`。工作流定义见 [release.yml](.github/workflows/release.yml)。
+
 本地运行 `python web/build.py` 后，用 `python -m http.server 8080 --bind 127.0.0.1 --directory public` 预览，访问 `http://127.0.0.1:8080/`。如果已下载指定版本的听课包，可将 ZIP 文件路径作为构建脚本的第一个参数。无需在仓库中填写平台令牌。
 
 ## 本地资源与 Git

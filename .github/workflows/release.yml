@@ -1,0 +1,43 @@
+name: 发布 VoTeaching
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号（例如 v1.1.0）
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ inputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 校验版本并生成发布附件
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/build_release.py "$VERSION"
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "$VERSION" \
+            "dist/VoTeaching-Calculus-1225-$VERSION.zip" \
+            dist/SHA256SUMS.txt dist/COMMITS.md \
+            --target "$GITHUB_SHA" \
+            --title "VoTeaching $VERSION" \
+            --notes-file dist/RELEASE.md
