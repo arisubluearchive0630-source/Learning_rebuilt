@@ -4,9 +4,15 @@
 
 **[在线试听 12 月 25 日示范课](https://voteaching.netlify.app/)**　·　[下载离线包 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)　·　[发布说明](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
 
+# 白板工作台实机演示
+
 ![示范课第 4 帧，分子和分母中的 1+x 随讲解依次被划去](docs/reduction.png)
 
-## 先听一节课
+# 语音工作台实机演示，实际讲课时间与生成时间大约成1:1的关系
+
+![语音工作台在 5060 移动端表现](docs/VoiceTable.png)
+
+## 试听一节课
 
 **[在线听课](https://voteaching.netlify.app/)**　点「开始试听」，或先用菜单选择起始步骤。再次点「课程目录」可跳转到其他步骤。手机建议横屏。
 
@@ -18,7 +24,7 @@
 - GitHub 自动生成的 Source code 压缩包只有源码和无声示例。有声课请下载带 `Calculus-1225` 的附件。单独导入 JSON 无法读取旁边的录音。
 
 <details>
-<summary>展开看第 13 帧的移项过程</summary>
+<summary>演示：展开看第 13 帧的移项过程</summary>
 
 ![原式保留在上方，负四倍 I 被圈出，移项时标记变为正四倍 I](docs/transpose.png)
 
