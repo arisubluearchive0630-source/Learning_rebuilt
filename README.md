@@ -85,7 +85,7 @@ pwsh -File ./启动语音工作台.ps1 --text "先看分子，再看分母。" -
 
 ### 5. 制作并打包自己的课程
 
-先读 [工作流](WORKFLOW.md) 编写 V1 源文件和 V2 动作源。以下使用自备的 `课程/示例课/示例课.json` 和 `课程/示例课/动作.json`，动作源的 name 设为「完整版」。每步成功后再执行下一步。
+先按[备课工作流](WORKFLOW.md)写完整口述稿，保存在 `课程/示例课/示例课.json`。此时 V1 只承载讲稿和分段，公式与动画留到通听后再设计。
 
 ```powershell
 $d = '课程/示例课'
@@ -93,13 +93,28 @@ $v1 = "$d/示例课.json"
 $v2 = "$d/示例课_V2_完整版.json"
 node 检查课程.cjs $v1
 pwsh -File ./启动语音工作台.ps1 --course $v1 --style none --hold-seconds 5
+```
+
+**先听完整节课，再做动画。** 打开 `课程/示例课/audio_hide/示例课/示例课_完整讲课.wav`，按[听课记录示例](WORKFLOW.md#3-通听并记录讲解)逐句记录实际说法、强调和停顿。核对无误后，按记录补全 V1 公式和布局，运行字级对齐。
+
+```powershell
 & $py -X utf8 语音对齐.py $v1 .alignment/示例课.json
+```
+
+再按实听短语和字级时间编写 `课程/示例课/动作.json`，将 `name` 设为「完整版」，然后编译并校验。
+
+```powershell
 & $py -X utf8 编译课程.py $v1 .alignment/示例课.json "$d/动作.json"
 node 检查课程.cjs $v2
+```
+
+用白板「打开课程目录」有声回放整节课，确认板书和批注跟得上讲解后再打包。
+
+```powershell
 & $py -X utf8 打包听课.py $v2
 ```
 
-成品在 `听课包/`。只改板书时可从编译开始。工作台会复用同名 WAV，讲稿、音色或句序变化时请另存为新课名再生成并重新对齐。需要 Agent 协助备课时，请参阅 [VoTeaching 技能](.agents/skills/voteaching/SKILL.md)。
+成品在 `听课包/`。已有对应录音的通听记录和对齐缓存时，只改板书可从编译开始。工作台会复用同名 WAV，讲稿、音色或句序变化时请另存为新课名，重新生成、通听并对齐。需要 Agent 协助备课时，请参阅 [VoTeaching 技能](.agents/skills/voteaching/SKILL.md)。
 
 ## 配置与性能
 
