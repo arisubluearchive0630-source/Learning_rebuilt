@@ -2,7 +2,7 @@
 
 一套能在浏览器中离线播放的数学白板。讲到分式，笔尖先写分母，读到“分之”再画横线。讲到约分，白板会划掉相同的因子。拖回上一秒，板书、批注和语音一起回到那一步。
 
-**[在线试听 12 月 25 日示范课](https://voteaching.netlify.app/)**　·　[下载离线包 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)　·　[发布说明](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
+**[在线试听 12 月 25 日示范课](https://voteaching.netlify.app/)**　·　[下载离线包 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/VoTeaching/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)　·　[发布说明](https://github.com/arisubluearchive0630-source/VoTeaching/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
 
 # 白板工作台实机演示
 
@@ -37,7 +37,7 @@
 下载仓库源码或用 Git 克隆。双击 `白板.html` 即可运行，内置「换元法」和「小车」演示。KaTeX、字体和脚本随仓库提供。安装 [Node.js](https://nodejs.org/) 后可运行课程检查。
 
 ```powershell
-git clone https://github.com/arisubluearchive0630-source/Learning_rebuilt.git
+git clone https://github.com/arisubluearchive0630-source/VoTeaching.git
 Set-Location Learning_rebuilt
 node 检查课程.cjs 最小课程.json 换元积分.json 比例控制.json
 ```

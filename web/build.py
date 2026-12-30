@@ -9,7 +9,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public'
-URL = 'https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip'
+URL = 'https://github.com/arisubluearchive0630-source/VoTeaching/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip'
 DIGEST = 'e2ffbc3a21e62e53ef7d19e79ea57a236dd9d711a190f590a06b3e8258d53bea'
 
 

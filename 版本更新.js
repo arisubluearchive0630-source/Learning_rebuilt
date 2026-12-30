@@ -1,5 +1,5 @@
 async function checkReleaseUpdate() {
-  const repo = 'arisubluearchive0630-source/Learning_rebuilt'
+  const repo = 'arisubluearchive0630-source/VoTeaching'
   const versionPattern = /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/
   const bundledVersion = document.querySelector('meta[name="voteaching-version"]')?.content
   try {
