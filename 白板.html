@@ -2143,6 +2143,7 @@ function render(t) {
 }
 
 let autoAdvance = true
+let waitingForNext = false
 let countdown
 function stopCountdown() {
   cancelAnimationFrame(countdown)
@@ -2169,14 +2170,19 @@ el('auto').onclick = () => {
   stopCountdown()
   if (elapsed>=frameDuration) beginCountdown()
 }
-function pause() {
-  room.set(false)
+function pause({frameEnded = false} = {}) {
+  waitingForNext = frameEnded && index < lesson.frames.length - 1
+  room.touch(null)
+  room.set(waitingForNext && !muted && !document.hidden)
   stopCountdown()
   cancelAnimationFrame(animation)
   animation = null
   stopAudio()
   el('play').textContent = elapsed >= frameDuration ? '重播' : '播放'
 }
+document.addEventListener('visibilitychange', () => {
+  if (waitingForNext) room.set(!muted && !document.hidden)
+})
 
 let speed = 1.5
 const rates = [1,1.5,2,4]
@@ -2286,12 +2292,13 @@ function syncAudio(t) {
 el('mute').onclick = () => {
   muted = !muted
   el('mute').textContent = muted ? '🔇' : '🔊'
-  room.set(!muted && animation!=null)
+  room.set(!muted && (animation != null || (waitingForNext && !document.hidden)))
   if (muted) stopAudio()
   else if (animation != null) syncAudio(elapsed)
 }
 
 function play() {
+  waitingForNext = false
   room.set(!muted)
   stopCountdown()
   const duration = frameDuration
@@ -2304,7 +2311,7 @@ function play() {
     const actual = syncAudio(nowT) ?? nowT
     start += (nowT-actual)/speed
     render(actual)
-    if (elapsed >= duration) { pause(); beginCountdown() }
+    if (elapsed >= duration) { pause({frameEnded:true}); beginCountdown() }
     else animation = requestAnimationFrame(tick)
   }
   tick()
@@ -2368,7 +2375,9 @@ function showMath(i) {
 
 let pageStart = 0
 function show(i) {
-  room.set(false)
+  // Carry the room tone through a page turn without fading out and back in.
+  if (!waitingForNext) room.set(false)
+  waitingForNext = false
   stopCountdown()
   stopAudio()
   const generation = ++pageGeneration
