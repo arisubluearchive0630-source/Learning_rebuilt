@@ -19,8 +19,8 @@
 main{overflow:hidden}
 canvas{position:relative}
 *{box-sizing:border-box}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;font:15px system-ui,"Microsoft YaHei",sans-serif;color:#163434;background:#fafbf8}
-main{min-height:0;flex:1;position:relative;background:radial-gradient(#dce5e1 1px,transparent 1px) center/24px 24px}
+body{margin:0;font:15px system-ui,"Microsoft YaHei",sans-serif;color:#163434;background:#fafbf8}
+main{height:100dvh;position:relative;background:radial-gradient(#dce5e1 1px,transparent 1px) center/24px 24px}
 canvas{width:100%;height:100%;object-fit:contain;padding:94px 2vw 104px;display:block}
 header,nav,.pill,.goals div{display:flex;align-items:center;gap:10px}
 header{position:absolute;inset:18px 3vw auto;justify-content:space-between}
@@ -48,19 +48,24 @@ canvas{padding:108px 0 120px}.goals div{gap:5px}#seek{width:24vw}
 #next{background:linear-gradient(90deg,#098877 var(--fill,0%),#0b594e var(--fill,0%));min-width:116px;font-variant-numeric:tabular-nums}
 #auto{font-size:13px;color:#086858}
 @media(max-width:460px){nav{width:100%}nav button{padding:8px 6px}#next{min-width:96px}header .pill{flex-direction:row;flex-wrap:wrap;max-width:140px}}
-  #releaseUpdate { margin: .5rem auto; width: min(94%, 70rem); padding: .65rem .9rem; border: 1px solid #bed5dd; border-radius: .5rem; color: #172e38; background: #f0f8fa; }
-  #releaseUpdate a { margin-inline-start: .7rem; color: #155272; }
-  #releaseUpdate details { margin-top: .4rem; }
-  #releaseNotes { white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(12rem, 22dvh); overflow: auto; text-align: left; }
+  #releaseUpdate { width: min(90vw, 38rem); max-height: 90dvh; padding: clamp(1rem, 4vw, 1.75rem); border: 1px solid #bed5cc; border-radius: 1rem; color: #163434; background: #fafbf8; box-shadow: 0 16px 50px #12382d26; }
+  #releaseUpdate::backdrop { background: #172e3855; }
+  #releaseUpdate h2 { margin: 0 0 .4rem; }
+  #releaseVersion { margin: 0 0 1rem; color: #45675e; }
+  #releaseNotes { white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(19rem, 45dvh); overflow: auto; padding: .9rem; background: #edf5f1; border-radius: .6rem; }
+  #releaseActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  #releaseActions button { border: 1px solid #bed5cc; }
+  #releaseLink { display: inline-flex; align-items: center; padding: .65rem .95rem; border-radius: 30px; background: #086858; color: white; text-decoration: none; }
 </style>
-<aside id="releaseUpdate" hidden aria-label="版本更新">
-  <span id="releaseVersion" role="status"></span>
-  <a id="releaseLink" target="_blank" rel="noopener noreferrer">前往 GitHub 更新</a>
-  <details id="releaseDetails">
-    <summary>查看发布说明</summary>
-    <p id="releaseNotes"></p>
-  </details>
-</aside>
+<dialog id="releaseUpdate" aria-labelledby="releaseTitle">
+  <h2 id="releaseTitle">发现新版本</h2>
+  <p id="releaseVersion"></p>
+  <div id="releaseNotes" tabindex="0" aria-label="发布说明"></div>
+  <form id="releaseActions" method="dialog">
+    <button type="submit" autofocus>关闭</button>
+    <a id="releaseLink" target="_blank" rel="noopener noreferrer">前往 GitHub 更新</a>
+  </form>
+</dialog>
 <main>
 <div id="math"></div>
 <canvas width="2400" height="1080" aria-label="教学白板"></canvas>
@@ -2344,7 +2349,7 @@ function alignMath() {
     transform:'scale('+scale+')'
   })
 }
-new ResizeObserver(alignMath).observe(document.querySelector('canvas'))
+window.addEventListener('resize',alignMath)
 
 function showMath(i) {
   movingTerms.length = 0

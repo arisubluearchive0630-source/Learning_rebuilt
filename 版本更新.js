@@ -24,20 +24,30 @@ async function checkReleaseUpdate() {
     if (typeof remoteVersion !== 'string' || !versionPattern.test(remoteVersion) || localVersion === remoteVersion) return
     document.getElementById('releaseVersion').textContent = `当前版本 ${localVersion}，GitHub 已发布 ${remoteVersion}。`
     document.getElementById('releaseLink').href = `https://github.com/${repo}/releases/tag/${remoteVersion}`
-    document.getElementById('releaseDetails').hidden = typeof body !== 'string' || !body.trim()
-    if (typeof body === 'string') document.getElementById('releaseNotes').textContent = body
-    const notice = document.getElementById('releaseUpdate')
-    notice.hidden = false
-    const cover = document.getElementById('cover')
-    if (cover) {
-      const home = notice.nextElementSibling
-      const placeNotice = () => {
-        if (cover.open) cover.querySelector('#lessonIntro').append(notice)
-        else home.before(notice)
+    const notes = document.getElementById('releaseNotes')
+    const releaseBody = typeof body === 'string' ? body.trim() : ''
+    const changes = releaseBody.split(/^## /m).find(section => /^(自 .* 以来的提交|首次发布的提交)\r?\n/.test(section))
+    const commitLines = changes?.split(/\r?\n/).map(line =>
+      line.match(/^- \[`([a-f0-9]{8})`\]\(https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/([a-f0-9]{40})\) (.+)$/)
+    ).filter(Boolean)
+    if (commitLines?.length) {
+      const list = document.createElement('ol')
+      for (const [, short, hash, subject] of commitLines) {
+        const item = document.createElement('li')
+        const link = document.createElement('a')
+        link.href = `https://github.com/${repo}/commit/${hash}`
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.textContent = short
+        item.append(link, ' ' + subject.replace(/\\([\\`*_[\]<>|])/g, '$1'))
+        list.append(item)
       }
-      new MutationObserver(placeNotice).observe(cover, {attributes: true, attributeFilter: ['open']})
-      placeNotice()
+      notes.replaceChildren(list)
+    } else {
+      notes.textContent = releaseBody || '发布说明可在 GitHub 查看。'
     }
+    if (typeof animation !== 'undefined' && animation != null) pause()
+    document.getElementById('releaseUpdate').showModal()
   } catch {
     // A failed update check must not interrupt offline playback.
   }
