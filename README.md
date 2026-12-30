@@ -4,9 +4,15 @@
 
 **[在线试听 12 月 25 日示范课](https://voteaching.netlify.app/)**　·　[下载离线包 · ZIP 约 30 MB](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/download/v1.0.0/VoTeaching-Calculus-1225-v1.0.0.zip)　·　[发布说明](https://github.com/arisubluearchive0630-source/Learning_rebuilt/releases/tag/v1.0.0)　·　[部署教程](#部署教程)　·　[备课工作流](WORKFLOW.md)
 
+# 白板工作台实机演示
+
 ![示范课第 4 帧，分子和分母中的 1+x 随讲解依次被划去](docs/reduction.png)
 
-## 先听一节课
+# 语音工作台实机演示，实际讲课时间与生成时间大约成1:1的关系
+
+![语音工作台在 5060 移动端表现](docs/VoiceTable.png)
+
+## 试听一节课
 
 **[在线听课](https://voteaching.netlify.app/)**　点「开始试听」，或先用菜单选择起始步骤。再次点「课程目录」可跳转到其他步骤。手机建议横屏。
 
@@ -18,7 +24,7 @@
 - GitHub 自动生成的 Source code 压缩包只有源码和无声示例。有声课请下载带 `Calculus-1225` 的附件。单独导入 JSON 无法读取旁边的录音。
 
 <details>
-<summary>展开看第 13 帧的移项过程</summary>
+<summary>演示：展开看第 13 帧的移项过程</summary>
 
 ![原式保留在上方，负四倍 I 被圈出，移项时标记变为正四倍 I](docs/transpose.png)
 
@@ -85,21 +91,41 @@ pwsh -File ./启动语音工作台.ps1 --text "先看分子，再看分母。" -
 
 ### 5. 制作并打包自己的课程
 
-先读 [工作流](WORKFLOW.md) 编写 V1 源文件和 V2 动作源。以下使用自备的 `课程/示例课/示例课.json` 和 `课程/示例课/动作.json`，动作源的 name 设为「完整版」。每步成功后再执行下一步。
+先按[备课工作流](WORKFLOW.md)写完整口述稿，保存在 `课程/示例课/示例课.json`。每页白板是一帧，把翻页前的全部讲解写在一条 `cues` 中。工作台按帧合成，每帧一份 WAV。
 
 ```powershell
 $d = '课程/示例课'
 $v1 = "$d/示例课.json"
 $v2 = "$d/示例课_V2_完整版.json"
-node 检查课程.cjs $v1
+$check = './.agents/skills/voteaching/校验课程.py'
+& $py -X utf8 $check --draft $v1
+if ($LASTEXITCODE) { throw '请先修正讲稿' }
 pwsh -File ./启动语音工作台.ps1 --course $v1 --style none --hold-seconds 5
+```
+
+**先听完整节课，再做动画。** 打开 `课程/示例课/audio_hide/示例课_整帧/示例课_完整讲课.wav`，按[听课记录示例](WORKFLOW.md#3-通听并记录讲解)逐句记录实际说法、强调和停顿。核对无误后，按记录补全 V1 公式和布局，运行整帧字级对齐。
+
+```powershell
 & $py -X utf8 语音对齐.py $v1 .alignment/示例课.json
+```
+
+在 `课程/示例课/动作.json` 中将 `name` 设为「完整版」。AI 通听后按[语义切分帧内讲解](WORKFLOW.md#4-ai-按语义切分帧内讲解)，写入 `segments`，为每段编排动作。编译器生成语义段时间轴，播放时全帧共用一份录音。
+
+```powershell
+& $py -X utf8 $check --source $v1 "$d/动作.json"
+if ($LASTEXITCODE) { throw '请先修正动作源' }
 & $py -X utf8 编译课程.py $v1 .alignment/示例课.json "$d/动作.json"
-node 检查课程.cjs $v2
+if ($LASTEXITCODE) { throw '编译失败' }
+& $py -X utf8 $check --source $v1 $v2
+```
+
+[结构校验](WORKFLOW.md#json-结构校验)通过后，用白板「打开课程目录」有声回放整节课，确认板书和批注跟得上讲解后再打包。
+
+```powershell
 & $py -X utf8 打包听课.py $v2
 ```
 
-成品在 `听课包/`。只改板书时可从编译开始。工作台会复用同名 WAV，讲稿、音色或句序变化时请另存为新课名再生成并重新对齐。需要 Agent 协助备课时，请参阅 [VoTeaching 技能](.agents/skills/voteaching/SKILL.md)。
+成品在 `听课包/`。只改语义分界或板书时可复用录音和对齐缓存。讲稿、分帧或音色变化后请备份原课，再配音、通听并对齐。旧版逐句录音仍可播放。需要 Agent 协助备课时，请参阅 [VoTeaching 技能](.agents/skills/voteaching/SKILL.md)。
 
 ## 配置与性能
 
@@ -114,7 +140,7 @@ node 检查课程.cjs $v2
 
 - **实测基准** 为 RTX 5060 Laptop GPU 8 GB。历史试音中，低显存模式下整卡占用约 5.36 / 7.93 GB。这个数值包含当时的系统占用，不能据此保证 6 GB 显卡可用。8 GB 是已跑通的参考配置，尚未测定最低显存。其他程序占用、句长、参考音和缓存状态都会影响余量。
 - **加速与等待**。工作台默认使用 cuda:0、FP16、PyTorch SDPA 和 CUDA Graph。首句有录图开销。原机曾测得模型初始化约 5.87 秒，迁移后一次加载约 9.11 秒，均不含完整生成过程。历史第二句耗时 10.07 秒，生成 10.46 秒录音。
-- **整课数据** 取自一次完整配音的分段记录。52 段 synthesis_sec 合计 776.84 秒，录音合计 830.82 秒，实时率约 0.94。每分钟录音约用 56 秒生成。统计包含分段读写，未计入模型启动和最终拼接。板书时间轴含间隔，共 852.57 秒，另有翻页倒计时。不同设备、讲稿及长短句不保证等速。
+- **旧版逐句配音实测** 取自一次完整配音的分段记录。52 段 synthesis_sec 合计 776.84 秒，录音合计 830.82 秒，实时率约 0.94。每分钟录音约用 56 秒生成。统计包含分段读写，未计入模型启动和最终拼接。板书时间轴含间隔，共 852.57 秒，另有翻页倒计时。整帧模式减少了工作台调用次数，IndexTTS2 内部仍可能拆分长文本，实际耗时需单独测量。
 - **显存紧张** 时保留默认低显存模式，关闭其他占用显存较多的程序。若 CUDA Graph 不兼容，可传 `--no-accel` 回退常规推理。工作台也提供 `--device cpu`，整课速度及可用性尚未在纯 CPU 机器验证。没有针对 AMD、Intel 独显或 Apple GPU 的加速适配。
 - **本机依赖**。本地制作目录约 12 GB，含模型、参考音与运行环境。开发机使用外部 Python 环境中的部分依赖，换电脑时请按上文重新安装。听课包没有这项依赖。
 - 默认音色来自本地参考音，情绪使用语气参考 WAV。工作台关闭 QwenEmotion 文本情绪模型，未包含其独立权重。语音合成可能出现数学读法、停顿或音色偏差，需要试听。更换音色会触发参考特征重算。

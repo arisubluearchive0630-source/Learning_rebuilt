@@ -141,10 +141,10 @@ class AccelInferenceEngine:
         max_bs = 2
         max_num_blocks = self.num_blocks
         model_dtype = next(self.model.parameters()).dtype
-        input_ids = torch.ones(max_bs, dtype=torch.int64, device="cuda")
-        positions = torch.ones(max_bs, dtype=torch.int64, device="cuda")
-        slot_mapping = torch.full((max_bs,), -1, dtype=torch.int32, device="cuda")
-        context_lens = torch.zeros(max_bs, dtype=torch.int32, device="cuda")
+        # The graph reads four fixed views. Only one host-to-device copy is
+        # needed per token, with no temporary CUDA allocations between replays.
+        metadata = torch.ones((max_bs, 4), dtype=torch.int64, device="cuda")
+        input_ids, positions, slot_mapping, context_lens = metadata.unbind(1)
         block_tables = torch.full(
             (max_bs, max_num_blocks), -1, dtype=torch.int32, device="cuda"
         )
@@ -176,6 +176,7 @@ class AccelInferenceEngine:
                 slot_mapping=slot_mapping[:bs],
                 context_lens=context_lens[:bs],
                 block_tables=block_tables[:bs],
+                contiguous_kv=bs == 1,
             )
 
             # Warmup outside capture
@@ -222,10 +223,7 @@ class AccelInferenceEngine:
             reset_forward_context()
 
         self.graph_vars = {
-            "input_ids": input_ids,
-            "positions": positions,
-            "slot_mapping": slot_mapping,
-            "context_lens": context_lens,
+            "metadata": metadata,
             "block_tables": block_tables,
             "outputs": outputs,
             "inputs_embeds": inputs_embeds_buffer,
@@ -259,6 +257,13 @@ class AccelInferenceEngine:
             self.graph_captured = True
 
         actual_seq_len = (tts_embeddings.size(1) + 1) if tts_embeddings is not None else input_ids.size(1)
+        # The batch-one graph reads the KV pool directly. Reestablish physical
+        # order only when no blocks are live, otherwise use the paged path.
+        free = self.kv_manager.free_block_ids
+        contiguous_kv = batch_size == 1 and len(free) == self.num_blocks
+        if contiguous_kv:
+            free.clear()
+            free.extend(range(self.num_blocks))
         sequences: List[Seq] = []
         for i in range(batch_size):
             token_ids = [1] * actual_seq_len
@@ -332,7 +337,8 @@ class AccelInferenceEngine:
 
         if not all(is_finished):
             graph_bs = next((x for x in getattr(self, "graph_bs", []) if x >= batch_size), None)
-            use_graph = self.use_cuda_graph and graph_bs is not None and self.graph_vars is not None
+            use_graph = (self.use_cuda_graph and graph_bs == batch_size and self.graph_vars is not None
+                         and (batch_size != 1 or contiguous_kv))
             max_pos = (
                 tts_text_pos_embedding.emb.num_embeddings - 1
                 if tts_text_pos_embedding is not None
@@ -341,7 +347,7 @@ class AccelInferenceEngine:
 
             # Block IDs only append until remove_seq. Refresh all active rows
             # on the first step, including -1 padding left by longer requests.
-            cpu_meta = torch.empty((batch_size, 4), dtype=torch.int64)
+            cpu_meta = torch.empty((batch_size, 4), dtype=torch.int64, pin_memory=use_graph)
             cpu_bt = torch.full((batch_size, self.num_blocks), -1, dtype=torch.int32)
             bt_lengths = [0] * batch_size
             bt_gpu = (self.graph_vars["block_tables"][:batch_size] if use_graph
@@ -360,7 +366,7 @@ class AccelInferenceEngine:
                     cpu_meta[i, 2] = slot
                     cpu_meta[i, 3] = len(req)
                     bt_len = len(req.block_table)
-                    if bt_len != bt_lengths[i]:
+                    if not contiguous_kv and bt_len != bt_lengths[i]:
                         cpu_bt[i, :bt_len] = torch.tensor(req.block_table, dtype=torch.int32)
                         bt_lengths[i] = bt_len
                         bt_changed = True
@@ -370,13 +376,8 @@ class AccelInferenceEngine:
 
                 if use_graph:
                     gv = self.graph_vars
-                    gpu_meta = cpu_meta.to(device="cuda")
-                    gv["input_ids"][:batch_size].copy_(gpu_meta[:, 0])
-                    gv["positions"][:batch_size].copy_(gpu_meta[:, 1])
-                    gv["slot_mapping"].fill_(-1)
-                    gv["slot_mapping"][:batch_size].copy_(gpu_meta[:, 2].to(torch.int32))
-                    gv["context_lens"].zero_()
-                    gv["context_lens"][:batch_size].copy_(gpu_meta[:, 3].to(torch.int32))
+                    # next_token.tolist() below fences reuse of the pinned buffer.
+                    gv["metadata"][:batch_size].copy_(cpu_meta, non_blocking=True)
                     self.graphs[graph_bs].replay()
                     hidden_out = gv["outputs"][:batch_size]
                 else:
@@ -387,6 +388,7 @@ class AccelInferenceEngine:
                         slot_mapping=gpu_meta[:, 2].to(torch.int32),
                         context_lens=ctx_lens,
                         block_tables=bt_gpu,
+                        contiguous_kv=contiguous_kv,
                     )
                     emb = tts_mel_embedding(gpu_meta[:, 0]) + tts_text_pos_embedding.emb(torch.clamp(gpu_meta[:, 1], min=0, max=max_pos))
                     out = self.model(inputs_embeds=emb.unsqueeze(1), return_dict=True).last_hidden_state

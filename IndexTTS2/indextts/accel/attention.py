@@ -15,6 +15,7 @@ class ForwardContext:
     slot_mapping: torch.Tensor | None = None
     context_lens: torch.Tensor | None = None
     block_tables: torch.Tensor | None = None
+    contiguous_kv: bool = False
 
 
 _FORWARD_CONTEXT = ForwardContext()
@@ -33,6 +34,7 @@ def set_forward_context(
     slot_mapping=None,
     context_lens=None,
     block_tables=None,
+    contiguous_kv=False,
 ):
     global _FORWARD_CONTEXT
     _FORWARD_CONTEXT = ForwardContext(
@@ -44,6 +46,7 @@ def set_forward_context(
         slot_mapping,
         context_lens,
         block_tables,
+        contiguous_kv,
     )
 
 
@@ -125,17 +128,27 @@ class Attention(nn.Module):
         max_kv_len = M * block_size
         trash_block = k_cache.size(0) - 1
 
-        blks = context.block_tables.to(torch.long)
-        safe_blocks = torch.where(blks >= 0, blks, trash_block)  # [B, M]
-        kh = k_cache[safe_blocks].view(B, max_kv_len, H, D).transpose(1, 2)  # [B, H, L, D]
-        vh = v_cache[safe_blocks].view(B, max_kv_len, H, D).transpose(1, 2)  # [B, H, L, D]
+        if context.contiguous_kv:
+            # A single request owns blocks 0..M-1. View them in place, excluding
+            # the scratch block. The mask below hides unused slots as before.
+            kh = k_cache[:M].view(1, max_kv_len, H, D).transpose(1, 2)
+            vh = v_cache[:M].view(1, max_kv_len, H, D).transpose(1, 2)
+        else:
+            blks = context.block_tables.to(torch.long)
+            safe_blocks = torch.where(blks >= 0, blks, trash_block)
+            kh = k_cache[safe_blocks].view(B, max_kv_len, H, D).transpose(1, 2)
+            vh = v_cache[safe_blocks].view(B, max_kv_len, H, D).transpose(1, 2)
         qh = q.unsqueeze(2)  # [B, H, 1, D]
 
         self._ensure_pos_idx(max_kv_len, q.device)
         pos_idx = self._pos_idx[:max_kv_len].view(1, 1, 1, max_kv_len)
         valid_mask = pos_idx < context.context_lens.view(B, 1, 1, 1)  # [B, 1, 1, L]
 
-        scores = torch.matmul(qh.float(), kh.float().transpose(-2, -1)) * self.scale
+        # CUDA autocast already dispatches matmul in its configured dtype.
+        # Avoid expanding the whole key cache to FP32 just to cast it back.
+        if not (qh.is_cuda and torch.is_autocast_enabled()):
+            qh, kh = qh.float(), kh.float()
+        scores = torch.matmul(qh, kh.transpose(-2, -1)) * self.scale
         scores = scores.masked_fill(~valid_mask, float("-inf"))
         probs = torch.softmax(scores, dim=-1).to(vh.dtype)
         oh = torch.matmul(probs, vh)  # [B, H, 1, D]

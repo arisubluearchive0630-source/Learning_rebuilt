@@ -10,6 +10,7 @@
 !/.agents/skills/
 !/.agents/skills/voteaching/
 !/.agents/skills/voteaching/SKILL.md
+!/.agents/skills/voteaching/校验课程.py
 
 # Offline player, authoring tools and public demos only.
 !/白板.html

@@ -26,7 +26,11 @@ def build(archive):
         demo = json.loads(z.read(next(f for f in z.namelist() if f.endswith('.json'))))
         for i, frame in enumerate(demo['frames'], 1):
             for j, stamp in enumerate(frame['alignment'], 1):
-                name = f'f{i:02}_c{j:02}.wav'
+                name = f'f{i:02}.wav' if demo.get('audioMode') == 'frame' else f'f{i:02}_c{j:02}.wav'
+                if j > 1 and demo.get('audioMode') == 'frame':
+                    if stamp['sha256'] != frame['alignment'][0]['sha256']:
+                        raise ValueError(name)
+                    continue
                 wav = z.read('课程/' + demo['audio'] + '/' + name)
                 if hashlib.sha256(wav).hexdigest() != stamp['sha256']:
                     raise ValueError(name)
