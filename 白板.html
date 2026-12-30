@@ -12,6 +12,8 @@
 <script src="./动态推导.js"></script>
 <meta name="voteaching-version" content="v1.0.2">
 <script defer src="./版本更新.js"></script>
+<script defer src="./vendor/html2canvas/html2canvas.min.js"></script>
+<script defer src="./白板问答.js"></script>
 <style>
 #math{position:absolute;transform-origin:0 0;width:1200px;height:540px;pointer-events:none;color:#111}
 #math span.term{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
@@ -29,7 +31,7 @@ header{position:absolute;inset:18px 3vw auto;justify-content:space-between}
 #goal{font-size:clamp(16px,2vw,22px);color:#006958}
 #count,#time{font:13px system-ui;color:#58736e;font-variant-numeric:tabular-nums;white-space:nowrap}
 nav{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:98%;justify-content:center;flex-wrap:wrap}
-.pill,#help{background:#ffffffed;box-shadow:0 5px 24px #12382d10,0 1px 4px #1433290a;border:1px solid #dce6e0;border-radius:40px;padding:5px;gap:3px}
+.pill,#help{background:rgba(250,251,248,.68);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 5px 24px #12382d10,0 1px 4px #1433290a;border:1px solid #dce6e0;border-radius:40px;padding:5px;gap:3px}
 button,label,select{font:inherit;color:inherit;background:transparent;border:none;cursor:pointer;border-radius:30px;padding:11px 15px;white-space:nowrap}
 button:hover,label:hover,select:hover{background:#edf5f1}
 #courseSelect{max-width:220px;text-overflow:ellipsis;padding:9px 12px;outline:none}
@@ -56,6 +58,64 @@ canvas{padding:108px 0 120px}.goals div{gap:5px}#seek{width:24vw}
   #releaseActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
   #releaseActions button { border: 1px solid #bed5cc; }
   #releaseLink { display: inline-flex; align-items: center; padding: .65rem .95rem; border-radius: 30px; background: #086858; color: white; text-decoration: none; }
+  #tutorSettings { width: min(92vw, 35rem); max-height: 90dvh; color: #163434; border: 1px solid #cadbd3; border-radius: 24px; background: #fafbf8; padding: 24px 26px; box-shadow: 0 20px 60px #12382d24; }
+  #tutorSettings::backdrop { background: #172e3855; backdrop-filter: blur(2px); }
+  #tutorSettingsForm { display: grid; gap: 16px; }
+  .tutor-settings-head { display: grid; gap: 4px; text-align: left; }
+  #tutorSettingsTitle { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; color: #086858; letter-spacing: -0.01em; }
+  .tutor-settings-sub { margin: 0; font-size: 13px; color: #56746e; line-height: 1.5; }
+  .tutor-field { display: grid; gap: 6px; padding: 0; margin: 0; border-radius: 0; background: transparent; cursor: default; white-space: normal; }
+  .tutor-field:hover { background: transparent; }
+  .tutor-field-label { font-size: 12px; font-weight: 600; color: #45675e; padding-left: 12px; line-height: 1.2; text-align: left; }
+  .tutor-key-row { display: flex; align-items: center; gap: 8px; }
+  .tutor-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #tutorKey, .tutor-select, #tutorInstructions { font: inherit; color: #163434; border: 1px solid #cddcd5; background-color: #edf3ef; transition: border-color .15s, background-color .15s, box-shadow .15s; outline: none; }
+  #tutorKey:hover, .tutor-select:hover, #tutorInstructions:hover { background-color: #e6efe9; border-color: #b7cdc3; }
+  #tutorKey:focus, .tutor-select:focus, #tutorInstructions:focus { background-color: #eaf2ee; border-color: #086858; box-shadow: 0 0 0 3px #0868581f; }
+  #tutorKey { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 999px; }
+  .tutor-fetch-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #bed5cc; background: #e4efe9; color: #075a4d; font-size: 14px; font-weight: 600; flex-shrink: 0; transition: background-color .15s, border-color .15s; }
+  .tutor-fetch-btn:hover:not(:disabled) { background: #d6e8df; border-color: #9ec0b3; }
+  .tutor-select { width: 100%; height: 44px; padding: 0 38px 0 16px; border-radius: 999px; appearance: none; -webkit-appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23086858' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px; }
+  #tutorInstructions { width: 100%; padding: 12px 16px; border-radius: 18px; resize: vertical; min-height: 76px; line-height: 1.5; }
+  .tutor-hint { margin: 0; padding-left: 12px; font-size: 12px; color: #45675e; line-height: 1.4; }
+  .tutor-hint[data-error="true"] { color: #b43c2e; }
+  .tutor-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .tutor-ghost { height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid #cddcd5; background: transparent; color: #365750; display: inline-flex; align-items: center; justify-content: center; }
+  .tutor-ghost:hover { background: #edf5f1; }
+  .tutor-green { background: #086858; color: white; min-width: 3rem; height: 42px; padding: 0 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+  .tutor-green:hover:not(:disabled) { background: #075a4d; }
+  #tutorTool { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; touch-action: none; }
+  #tutorTool[aria-pressed=true] { background: #d6eee5; }
+  .tutor-magnifier { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #tutorMarker { position: fixed; z-index: 6; pointer-events: none; transform: translate(-50%,-50%); display: grid; place-items: center; background: #e6f7ee; color: #075a4d; border: 2px solid #086858; border-radius: 50%; width: 38px; height: 38px; }
+  #tutorMarker[hidden] { display: none; }
+  #tutorLaser { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; object-fit: fill; pointer-events: none; z-index: 4; }
+  #tutorLaser[hidden] { display: none; }
+  #tutorPanel { position: fixed; z-index: 7; left: 0; top: 0; width: min(26rem, calc(100vw - 24px)); color: #163434; }
+  #tutorPanel > :not([hidden]) { background: rgba(250, 251, 248, 0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid #bed5cc; box-shadow: 0 6px 26px #12382d26; }
+  #tutorForm { display: flex; gap: 4px; align-items: center; border-radius: 999px; padding: 4px; }
+  #tutorForm:focus-within { border-color: #086858; box-shadow: 0 6px 26px #12382d26, 0 0 0 2px #08685833; }
+  #tutorForm[hidden] { display: none; }
+  #tutorQuestion { flex: 1; min-width: 0; height: 44px; padding: 0 6px; border: 0; border-radius: 999px; background: transparent; outline: none; font-size: max(16px, 1em); line-height: normal; }
+  #tutorCancel { display: inline-grid; place-items: center; width: 38px; height: 38px; margin-left: 3px; padding: 0; color: #56746e; flex-shrink: 0; border-radius: 50%; }
+  #tutorCancel svg { display: block; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+  #tutorSend { display: inline-grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; flex-shrink: 0; border-radius: 999px; }
+  #tutorSend svg { display: block; width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; fill: none; transform: translate(-1px, 1px); }
+  #tutorStatus { border-radius: 16px; padding: 10px 14px; margin: 0 0 8px; font-size: 13px; color: #365750; }
+  #tutorPanel > #tutorAnswer { background: rgba(250, 251, 248, 0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 20px; padding: 14px 16px; margin: 0 0 8px; display: grid; gap: 10px; }
+  #tutorPanel > #tutorAnswer[hidden] { display: none; }
+  #tutorAnswer { position: relative; grid-template-rows: auto minmax(0, 1fr) auto; padding-right: 20px; }
+  #tutorAnswer[data-resized] #tutorText { max-height: none; }
+  #tutorMove { width: 28px; height: 28px; padding: 0; position: relative; display: grid; place-items: center; color: #456b60; cursor: move; touch-action: none; user-select: none; }
+  .tutor-resize { position: absolute; padding: 0; border-radius: 0; touch-action: none; user-select: none; background: transparent; }
+  #tutorResizeRight { inset: 12px 0 22px auto; width: 12px; cursor: ew-resize; }
+  #tutorResizeBottom { inset: auto 22px 0 12px; height: 12px; cursor: ns-resize; }
+  #tutorResizeCorner { inset: auto 0 0 auto; width: 22px; height: 22px; cursor: nwse-resize; border-bottom-right-radius: 19px; }
+  #tutorResizeCorner::after { content: ''; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-right: 2px solid #53766c; border-bottom: 2px solid #53766c; border-bottom-right-radius: 2px; }
+  .tutor-resize:hover, .tutor-resize:active { background: #08685822; }
+  #tutorText { white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(16rem, 36dvh); overflow-y: auto; line-height: 1.65; color: #122d2c; }
+  #tutorText .katex-display { margin: .55em 0; overflow-x: auto; overflow-y: hidden; }
+  @media (max-width: 560px) { .tutor-row { grid-template-columns: 1fr; } .tutor-key-row { flex-wrap: wrap; } .tutor-fetch-btn { width: 100%; } }
 </style>
 <dialog id="releaseUpdate" aria-labelledby="releaseTitle">
   <h2 id="releaseTitle">发现新版本</h2>
@@ -74,14 +134,75 @@ canvas{padding:108px 0 120px}.goals div{gap:5px}#seek{width:24vw}
 <div><span>大目标</span><strong id="title"></strong></div>
 <div><span>小目标</span><strong id="goal"></strong><small id="count"></small></div>
 </div>
-<div class="pill"><select id="courseSelect" hidden title="切换已打开目录中的课程"></select><label>打开课程目录<input id="dir" hidden type="file" webkitdirectory></label><label>导入 JSON<input id="file" hidden type="file" accept=".json"></label><button id="demo">换元法</button><button id="car">小车</button></div>
+<div class="pill"><select id="courseSelect" hidden title="切换已打开目录中的课程"></select><label>打开课程目录<input id="dir" hidden type="file" webkitdirectory></label><label>导入 JSON<input id="file" hidden type="file" accept=".json"></label><button id="openTutorSettings" type="button">设置</button></div>
 </header>
 <nav>
+<div class="pill"><button id="tutorTool" type="button" aria-label="用放大镜选取白板上的提问位置" aria-pressed="false" title="拖到白板上提问"><svg class="tutor-magnifier" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.6 12.6 17 17"/></svg></button></div>
 <p id="help" hidden></p>
 <div class="pill"><button id="play"></button><input id="seek" aria-label="本步进度" type="range" min="0" step="1"><small id="time"></small><button id="speed" title="切换播放倍速">1.5×</button><button id="mute" title="全部静音">🔊</button><select id="room" aria-label="课堂环境音" title="教室底噪与书写声"><option value="0">环境音 · 关</option><option value="1" selected>环境音 · 轻</option><option value="2">环境音 · 中</option><option value="3">环境音 · 强</option></select></div>
 <div class="pill"><button id="prev">← 上一步</button><button id="hint">不理解？</button><button id="auto" aria-pressed="true">自动 ✓</button><button id="next">下一步 →</button></div>
 </nav>
 </main>
+<dialog id="tutorSettings" aria-labelledby="tutorSettingsTitle">
+  <form id="tutorSettingsForm">
+    <div class="tutor-settings-head">
+      <h2 id="tutorSettingsTitle">配置API</h2>
+      <p class="tutor-settings-sub">提问时会将当前白板画面发送给 DeepSeek，配置将保存在本地浏览器中。</p>
+    </div>
+    <div class="tutor-field">
+      <span class="tutor-field-label">API Key</span>
+      <div class="tutor-key-row">
+        <input id="tutorKey" type="password" autocomplete="off" spellcheck="false" placeholder="输入 DeepSeek API Key" required>
+        <button id="tutorFetchModels" type="button" class="tutor-fetch-btn">获取模型</button>
+      </div>
+      <p id="tutorModelStatus" class="tutor-hint" role="status" hidden></p>
+    </div>
+    <div class="tutor-row">
+      <label class="tutor-field">
+        <span class="tutor-field-label">可用模型</span>
+        <select id="tutorModel" class="tutor-select">
+          <option value="deepseek-flash">deepseek-flash</option>
+          <option value="deepseek-v4-pro">deepseek-v4-pro</option>
+        </select>
+      </label>
+      <label class="tutor-field">
+        <span class="tutor-field-label">思考强度</span>
+        <select id="tutorEffort" class="tutor-select">
+          <option value="none">关闭 (none)</option>
+          <option value="low">低 (low)</option>
+          <option value="high" selected>高 (high)</option>
+          <option value="max">最高 (max)</option>
+        </select>
+      </label>
+    </div>
+    <label class="tutor-field">
+      <span class="tutor-field-label">补充讲解要求</span>
+      <textarea id="tutorInstructions" rows="3" maxlength="2000" placeholder="例如：每次只讲一步，重点说明变形依据"></textarea>
+    </label>
+    <div class="tutor-actions"><button id="closeTutorSettings" type="button" class="tutor-ghost">取消</button><button class="tutor-green" type="submit">保存</button></div>
+  </form>
+</dialog>
+<span id="tutorMarker" hidden aria-hidden="true"><svg class="tutor-magnifier" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.6 12.6 17 17"/></svg></span>
+<section id="tutorPanel" hidden aria-label="白板提问">
+  <div id="tutorAnswer" hidden>
+    <button id="tutorMove" type="button" aria-label="移动讲解框" title="拖动讲解框">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>
+      </svg>
+    </button>
+    <div id="tutorText" aria-live="polite"></div>
+    <div class="tutor-actions"><button id="tutorContinue" type="button" class="tutor-green" disabled>好</button></div>
+    <button id="tutorResizeRight" class="tutor-resize" type="button" aria-label="调整讲解框宽度"></button>
+    <button id="tutorResizeBottom" class="tutor-resize" type="button" aria-label="调整讲解框高度"></button>
+    <button id="tutorResizeCorner" class="tutor-resize" type="button" aria-label="调整讲解框宽度和高度"></button>
+  </div>
+  <p id="tutorStatus" role="status" hidden></p>
+  <form id="tutorForm">
+    <button id="tutorCancel" type="button" aria-label="取消" title="取消"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    <input id="tutorQuestion" type="text" maxlength="800" placeholder="这里有点问题..." aria-label="问题" autocomplete="off">
+    <button id="tutorSend" class="tutor-green" type="submit" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L14.5 21L11 13L3 9.5L21 3Z"/><path d="M21 3L11 13"/></svg></button>
+  </form>
+</section>
 <script id="sample" type="application/json">{
   "version": 1,
   "title": "第一类与第二类换元法",
@@ -2317,6 +2438,7 @@ el('mute').onclick = () => {
 }
 
 function play() {
+  if (el('tutorPanel') && !el('tutorPanel').hidden) return
   waitingForNext = false
   room.set(!muted)
   stopCountdown()
@@ -2394,6 +2516,7 @@ function showMath(i) {
 
 let pageStart = 0
 function show(i) {
+  document.dispatchEvent(new Event('whiteboardpagechange'))
   // Carry the room tone through a page turn without fading out and back in.
   if (!waitingForNext) room.set(false)
   waitingForNext = false
@@ -2554,8 +2677,10 @@ el('dir').onchange = async e => {
   catch (err) { alert('导入失败。' + err.message) }
 }
 
-el('demo').onclick = () => { el('courseSelect').hidden = true; load(JSON.parse(el('sample').textContent)) }
-el('car').onclick = () => { el('courseSelect').hidden = true; load(JSON.parse(el('control').textContent)) }
+function loadDefaultCourse() {
+  el('courseSelect').hidden = true
+  load(JSON.parse(el('sample').textContent))
+}
 
 const urlCourse = new URLSearchParams(location.search).get('course')
 if (urlCourse) {
@@ -2565,9 +2690,9 @@ if (urlCourse) {
     const audioRel = (typeof data.audio === 'string' && data.audio.trim()) ? data.audio.trim() : `audio_hide/${stem}`
     const base = new URL(audioRel.replace(/\/+$/, '') + '/', courseUrl)
     load(data, { audioBaseUrl: base.href })
-  }).catch(() => el('demo').click())
+  }).catch(loadDefaultCourse)
 } else {
-  el('demo').click()
+  loadDefaultCourse()
 }
 </script>
 </html>

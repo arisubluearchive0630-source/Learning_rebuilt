@@ -16,6 +16,7 @@ DEMO_SHA256 = "e2ffbc3a21e62e53ef7d19e79ea57a236dd9d711a190f590a06b3e8258d53bea"
 PLAYER = (
     "白板.html", "环境音.js", "教师动作.js", "公式书写.js", "动态推导.js",
     "version.txt", "版本更新.js",
+    "白板问答.js", "vendor/html2canvas/html2canvas.min.js", "vendor/html2canvas/LICENSE",
     "LICENSE", "NOTICE.md", "katex/LICENSE", "katex/katex.min.css",
     "katex/katex.min.js", "katex/白板字形.js", "IndexTTS2/LICENSE", "IndexTTS2/LICENSE_ZH.txt",
 )

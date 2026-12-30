@@ -11,6 +11,11 @@
 !/.github/build_release.py
 !/version.txt
 !/版本更新.js
+!/白板问答.js
+!/vendor/
+!/vendor/html2canvas/
+!/vendor/html2canvas/html2canvas.min.js
+!/vendor/html2canvas/LICENSE
 !/格式说明.md
 !/.agents/
 !/.agents/skills/

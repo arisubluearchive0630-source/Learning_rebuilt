@@ -11,3 +11,7 @@ Any modifications made to the original model in this Derivative Work are not end
 ## KaTeX
 
 公式排版使用 [KaTeX](https://github.com/KaTeX/KaTeX) 与随附字体。许可和版权声明见 katex/LICENSE。
+
+## html2canvas
+
+白板问答使用 html2canvas 1.4.1 生成白板图片。MIT 许可和版权声明见 `vendor/html2canvas/LICENSE`。

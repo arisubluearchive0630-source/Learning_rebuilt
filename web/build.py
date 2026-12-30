@@ -42,7 +42,8 @@ def build(archive):
     output('course.json', json.dumps(demo, ensure_ascii=False, separators=(',', ':')).encode())
     for name in ['LICENSE', 'NOTICE.md', 'katex/LICENSE', 'katex/katex.min.css',
                  'katex/katex.min.js', 'katex/白板字形.js', '公式书写.js',
-                 '教师动作.js', '环境音.js', '动态推导.js', 'version.txt', '版本更新.js']:
+                 '教师动作.js', '环境音.js', '动态推导.js', 'version.txt', '版本更新.js',
+                 '白板问答.js', 'vendor/html2canvas/html2canvas.min.js', 'vendor/html2canvas/LICENSE']:
         output(name, (ROOT/name).read_bytes())
     for font in (ROOT/'katex/fonts').glob('KaTeX_*.woff2'):
         output('katex/fonts/' + font.name, font.read_bytes())
@@ -54,7 +55,7 @@ def build(archive):
         b = html.index(stop, a)
         html = html[:a] + content + html[b:]
 
-    splice('<div class="pill"><select id="courseSelect"', '</header>',
+    splice('<select id="courseSelect"', '<button id="openTutorSettings"',
            '<button id="chapters">课程目录</button>')
     splice('<script id="sample"', '<script>\n',
            (ROOT/'web/classroom.html').read_text('utf8'))
