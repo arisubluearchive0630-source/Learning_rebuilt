@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 def package(source):
     course = json.loads(source.read_text('utf-8-sig'))
     if course.get('version') != 2 or not course.get('audio'):
-        raise ValueError('请传入带逐句音频的 V2 课程')
+        raise ValueError('请传入带音频的 V2 课程')
     audio = Path(course['audio'])
     if audio.anchor or '..' in audio.parts:
         raise ValueError('打包要求使用课程目录内的相对音频路径')
@@ -32,10 +32,14 @@ def package(source):
             files['IndexTTS2/weights/' + name] = license_path
     files['课程/' + source.name] = source
     for i, frame in enumerate(course['frames'], 1):
-        if len(frame['alignment']) != len(frame['cues']):
+        if not frame['cues'] or len(frame['alignment']) != len(frame['cues']):
             raise ValueError(f'第 {i} 帧语句与对齐记录不匹配')
         for j, row in enumerate(frame['alignment'], 1):
-            wav = folder / f'f{i:02}_c{j:02}.wav'
+            wav = folder / (f'f{i:02}.wav' if course.get('audioMode') == 'frame' else f'f{i:02}_c{j:02}.wav')
+            if j > 1 and course.get('audioMode') == 'frame':
+                if row['sha256'] != frame['alignment'][0]['sha256']:
+                    raise ValueError(f'第 {i} 帧引用了不同的整帧录音')
+                continue
             wav.resolve().relative_to(folder)
             if hashlib.sha256(wav.read_bytes()).hexdigest() != row['sha256']:
                 raise ValueError(f'音频已变化，请重新对齐 {wav.name}')

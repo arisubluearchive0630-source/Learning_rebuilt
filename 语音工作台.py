@@ -1,5 +1,6 @@
 import argparse
 import ctypes
+import hashlib
 import json
 import math
 import os
@@ -49,8 +50,8 @@ def clean_spoken_text(text: str) -> str:
     return t
 
 
-def load_items_from_course(course_path: Path):
-    data = json.loads(course_path.read_text(encoding="utf-8"))
+def load_items_from_course(course_path: Path, by_cue=False):
+    data = json.loads(course_path.read_text(encoding="utf-8-sig"))
     if data.get("version") == 2:
         raise ValueError("V2 样课引用原课程音频。请先对原课程配音，再运行语音对齐.py 和编译课程.py。")
     title = data.get("title") or course_path.stem
@@ -58,6 +59,13 @@ def load_items_from_course(course_path: Path):
     for f_idx, frame in enumerate(data.get("frames", []), start=1):
         goal = frame.get("goal", f"第 {f_idx} 步")
         cues = frame.get("cues") or []
+        if not by_cue:
+            lines = [clean_spoken_text(c[1]) for c in cues] or [clean_spoken_text(frame.get("say", ""))]
+            if not all(lines):
+                raise ValueError(f"第 {f_idx} 帧讲稿为空")
+            items.append({"id": f"f{f_idx:02d}", "frame": f_idx, "goal": goal,
+                          "text": "".join(lines)})
+            continue
         if cues:
             for c_idx, cue in enumerate(cues, start=1):
                 text = clean_spoken_text(str(cue[1]))
@@ -377,10 +385,12 @@ def run_single_job(
     source_desc: str = job["source_desc"]
 
     safe_name = re.sub(r'[\\/:*?"<>|]+', "_", task_name).strip() or "未命名课程"
+    frame_mode = bool(course_path and not args.by_cue)
+    unit = "帧" if frame_mode else "句"
     if args.out_dir and not job.get("multi"):
         out_dir = args.out_dir.resolve()
     elif course_path:
-        out_dir = course_path.parent / "audio_hide" / safe_name
+        out_dir = course_path.parent / "audio_hide" / (safe_name + ("_整帧" if frame_mode else ""))
     else:
         out_dir = DEFAULT_OUT_ROOT / safe_name
     seg_dir = out_dir
@@ -392,6 +402,14 @@ def run_single_job(
     voice_name = voice_path.name
     style_name = style_path.name if style_path else "关闭"
     manifest_segments = []
+    if frame_mode:
+        # Only reuse a complete frame with matching speech inputs and file contents.
+        def digest(file):
+            return hashlib.sha256(file.read_bytes()).hexdigest()
+
+        reference = [digest(voice_path), digest(style_path) if style_path else None, args.emo_alpha]
+        cache_path = out_dir / "frame-cache.json"
+        cache = json.loads(cache_path.read_text("utf8")) if cache_path.exists() else {}
     sample_rate_ref = None
     synth_start = time.time()
 
@@ -400,7 +418,7 @@ def run_single_job(
         set_console_title(f"IndexTTS2 讲课语音工作台 - {task_name} [{idx}/{total}]")
         vram_text = get_vram_text(torch_mod, args.device)
         print_dashboard(
-            task_name, f"正在合成第 {idx}/{total} 句", idx - 1, total,
+            task_name, f"正在合成第 {idx}/{total} {unit}", idx - 1, total,
             synth_start, item, recent_logs, vram_text, voice_name, style_name, out_dir
         )
         write_status(status_path, {
@@ -410,7 +428,11 @@ def run_single_job(
 
         t0 = time.perf_counter()
         cost = None
-        if seg_path.is_file() and not args.force:
+        reuse = seg_path.is_file() and not args.force
+        if frame_mode:
+            inputs = [item["text"], args.seed + idx, reference]
+            reuse = reuse and cache.get(item["id"]) == [inputs, digest(seg_path)]
+        if reuse:
             pcm, sr = sf_mod.read(seg_path, dtype="int16")
             if pcm.ndim > 1:
                 pcm = pcm[:, 0]
@@ -431,7 +453,16 @@ def run_single_job(
                 verbose=False,
                 **options,
             )
-            sf_mod.write(seg_path, pcm, sr, subtype="PCM_16")
+            if not len(pcm):
+                raise ValueError(f"{item['id']} 合成结果为空")
+            staging = seg_path.with_suffix(".tmp.wav")
+            sf_mod.write(staging, pcm, sr, subtype="PCM_16")
+            staging.replace(seg_path)
+            if frame_mode:
+                cache[item["id"]] = [inputs, digest(seg_path)]
+                tmp = cache_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf8")
+                tmp.replace(cache_path)
             pcm_arr, sr = sf_mod.read(seg_path, dtype="int16")
             if pcm_arr.ndim > 1:
                 pcm_arr = pcm_arr[:, 0]
@@ -478,6 +509,7 @@ def run_single_job(
     total_audio_sec = len(full_pcm) / sample_rate_ref
 
     manifest = {
+        "audioMode": "frame" if frame_mode else "cue",
         "task": task_name,
         "source": source_desc,
         "voice": str(voice_path),
@@ -494,12 +526,23 @@ def run_single_job(
     if course_path and not args.no_bind:
         try:
             rel_audio = os.path.relpath(out_dir, course_path.parent).replace("\\", "/")
-            course_data = json.loads(course_path.read_text(encoding="utf-8"))
+            course_data = json.loads(course_path.read_text(encoding="utf-8-sig"))
             changed = False
             if course_data.get("audio") != rel_audio:
                 course_data["audio"] = rel_audio
                 changed = True
-            if not args.no_sync_time:
+            if frame_mode:
+                course_data["audioMode"] = "frame"
+                changed = True
+                for frame, seg in zip(course_data["frames"], manifest_segments, strict=True):
+                    if not frame.get("cues"):
+                        frame["cues"] = [[0, seg["text"]]]
+                    if not args.no_sync_time:
+                        # Keep the draft's text groupings. Compilation replaces provisional times.
+                        frame["ms"] = max(frame["ms"], round(seg["duration_sec"] * 1000))
+            elif course_data.pop("audioMode", None) is not None:
+                changed = True
+            if not frame_mode and not args.no_sync_time:
                 n_synced = sync_course_timings_to_audio(course_data, manifest_segments)
                 if n_synced > 0:
                     changed = True
@@ -508,7 +551,7 @@ def run_single_job(
                 course_path.write_text(json.dumps(course_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 recent_logs.append(f"已写回课程 JSON：{course_path.name}")
         except Exception as exc:
-            recent_logs.append(f"[提示] 写回课程 JSON 失败：{exc}")
+            raise RuntimeError(f"写回课程 JSON 失败：{exc}") from exc
 
     recent_logs.append(f"完整音频已生成：{full_wav_path.name}（总长 {fmt_mmss(total_audio_sec)}）")
     set_console_title(f"IndexTTS2 讲课语音工作台 - {task_name} [已完成]")
@@ -545,15 +588,18 @@ def main() -> int:
     parser.add_argument("--device", choices=("cuda:0", "cpu"), default="cuda:0")
     parser.add_argument("--no-accel", action="store_true", help="关闭 PyTorch CUDA Graph 推理加速（排障回退用）")
     parser.add_argument("--no-low-vram", action="store_true", help="关闭语义模型的 CPU 加载和用后释放")
-    parser.add_argument("--pause-cue", type=float, default=0.55, help="同帧句间停顿（秒）")
+    parser.add_argument("--by-cue", action="store_true", help="兼容旧课，按句合成。默认每帧一份 WAV")
+    parser.add_argument("--pause-cue", type=float, default=0.55, help="仅逐句模式或文本试音使用的句间停顿（秒）")
     parser.add_argument("--pause-frame", type=float, default=1.10, help="换帧/翻步停顿（秒）")
-    parser.add_argument("--out-dir", type=Path, help="指定输出目录（默认：--course 输出到同级 audio_hide/<JSON文件名>/）")
+    parser.add_argument("--out-dir", type=Path, help="指定输出目录（默认整帧课程输出到同级 audio_hide/<课名>_整帧/）")
     parser.add_argument("--no-bind", action="store_true", help="不自动把 audio 相对路径写回课程 JSON")
     parser.add_argument("--no-sync-time", action="store_true", help="不自动根据实测音频时长延长/对齐课程 JSON 的 cues 与 ms")
     parser.add_argument("--force", action="store_true", help="忽略已有分段，全部重新合成")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--hold-seconds", type=int, default=-1, help="完成后等待秒数；<0 表示等待按回车，0 表示立即退出")
     args = parser.parse_args()
+    if args.out_dir:
+        args.out_dir = args.out_dir.resolve()
 
     voice_path = args.voice.resolve()
     if not voice_path.is_file():
@@ -577,7 +623,7 @@ def main() -> int:
             if not course_path.is_file():
                 print(f"[错误] 课程文件不存在：{course_path}")
                 return 1
-            _, items = load_items_from_course(course_path)
+            _, items = load_items_from_course(course_path, args.by_cue)
             if not items:
                 print(f"[错误] 课程未提取到任何讲稿：{course_path}")
                 return 1
@@ -619,7 +665,12 @@ def main() -> int:
     use_accel = args.device == "cuda:0" and not args.no_accel
     backend = "PyTorch CUDA Graph" if use_accel else f"常规推理（{args.device}）"
     first_total = len(jobs[0]["items"]) if jobs else 0
-    first_out = (jobs[0]["course_path"].parent / "audio_hide" / jobs[0]["task_name"]) if (jobs and jobs[0]["course_path"]) else DEFAULT_OUT_ROOT
+    first_out = DEFAULT_OUT_ROOT
+    if jobs and jobs[0]["course_path"]:
+        suffix = "" if args.by_cue else "_整帧"
+        first_out = jobs[0]["course_path"].parent / "audio_hide" / (jobs[0]["task_name"] + suffix)
+    if args.out_dir and len(jobs) == 1:
+        first_out = args.out_dir
 
     set_console_title(f"IndexTTS2 讲课语音工作台 - {first_title} [快速预热模型]")
     print_dashboard(
@@ -662,7 +713,7 @@ def main() -> int:
             print(f"[提示] 文件不存在：{next_cp}")
             continue
         try:
-            _, items = load_items_from_course(next_cp)
+            _, items = load_items_from_course(next_cp, args.by_cue)
             if not items:
                 print(f"[提示] 未提取到讲稿：{next_cp}")
                 continue

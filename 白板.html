@@ -2224,7 +2224,8 @@ function stopAudio() {
 }
 
 function getCueAudioUrl(frameIdx, cueIdx) {
-  const key = `f${String(frameIdx + 1).padStart(2, '0')}_c${String(cueIdx + 1).padStart(2, '0')}`
+  const frameKey = `f${String(frameIdx + 1).padStart(2, '0')}`
+  const key = lesson.audioMode === 'frame' ? frameKey : frameKey + `_c${String(cueIdx + 1).padStart(2, '0')}`
   if (audioMap.has(key)) return { key, url: audioMap.get(key) }
   if (audioBaseUrl) return { key, url: new URL(key + '.wav', audioBaseUrl).href }
   return null
@@ -2234,6 +2235,24 @@ function syncAudio(t) {
   if (!lesson || muted) return
   const frame = lesson.frames[index]
   if (!frame) return
+  if (lesson.audioMode === 'frame') {
+    const info = getCueAudioUrl(index, 0)
+    if (!info) return
+    if (activeAudioKey !== info.key) {
+      activeAudioKey = info.key
+      voiceAudio.onloadedmetadata = null
+      voiceAudio.pause()
+      if (voiceAudio.src !== info.url || voiceAudio.error) voiceAudio.src = info.url
+      voiceAudio.playbackRate = speed
+      voiceAudio.currentTime = t / 1000
+      voiceAudio.play().catch(() => {
+        if (activeAudioKey === info.key && voiceAudio.paused && !voiceAudio.ended) pause()
+      })
+    }
+    // Hold the board during buffering. Semantic cue changes never restart the WAV.
+    if (!voiceAudio.ended && !voiceAudio.error) return Math.min(frame.ms, voiceAudio.currentTime*1000)
+    return
+  }
   const hasCues = Array.isArray(frame.cues) && frame.cues.length > 0
   const cueIdx = hasCues ? frame.cues.findLastIndex(c => c[0] <= t) : 0
   if (cueIdx < 0) {
@@ -2282,8 +2301,9 @@ function play() {
   activeAudioKey = null
   function tick() {
     const nowT = Math.min(duration,(performance.now()-start)*speed)
-    render(nowT)
-    syncAudio(nowT)
+    const actual = syncAudio(nowT) ?? nowT
+    start += (nowT-actual)/speed
+    render(actual)
     if (elapsed >= duration) { pause(); beginCountdown() }
     else animation = requestAnimationFrame(tick)
   }
@@ -2454,7 +2474,7 @@ async function openFolderCourse(courseItem) {
   for (const [relLower, file] of folderFileMap.entries()) {
     if (!relLower.startsWith(targetPrefix + '/')) continue
     const base = file.name.replace(/\.(wav|mp3|m4a|ogg)$/i, '')
-    if (/^f\d+_c\d+$/i.test(base)) {
+    if (data.audioMode === 'frame' ? /^f\d+$/i.test(base) : /^f\d+_c\d+$/i.test(base)) {
       const url = URL.createObjectURL(file)
       objectUrls.push(url)
       map.set(base.toLowerCase(), url)

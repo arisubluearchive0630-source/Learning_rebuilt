@@ -17,7 +17,8 @@ function syncAudio(t){
   const i=cues.findLastIndex(c=>c[0]<=t)
   if(i<0) return t
   const info=getCueAudioUrl(index,i)
-  const [base,,ms]=cues[i]
+  const whole=lesson.audioMode==='frame'
+  const [base,,ms]=whole ? [0,null,lesson.frames[index].ms] : cues[i]
   if(info.key!==activeAudioKey) {
     const seq=++speechGeneration
     activeAudioKey=info.key
@@ -28,7 +29,7 @@ function syncAudio(t){
     if(t-base>=ms) return t
     voiceAudio.currentTime=(t-base)/1000
     voiceAudio.play().then(()=>{
-      if(i+1<cues.length) prime(index,i+1)
+      if(!whole && i+1<cues.length) prime(index,i+1)
       else prime(index+1,0)
     }).catch(()=>{
       if(seq!==speechGeneration || activeAudioKey!==info.key || muted) return

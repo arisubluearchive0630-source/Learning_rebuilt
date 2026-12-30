@@ -220,16 +220,33 @@ def player_check(path):
     require(proc.returncode == 0, "播放器或 KaTeX", proc.stderr.strip() or proc.stdout.strip())
 
 
+def check_frame_audio(f, path):
+    cursor = 0
+    hashes = set()
+    for j, (cue, row) in enumerate(zip(f["cues"], f["alignment"])):
+        p = f"{path}.cues[{j}]"
+        require(index(cue[0]) and cue[0] == cursor and index(cue[2]) and cue[2] > 0,
+                p, "整帧语义分句应从 0 毫秒连续覆盖，不能重叠或漏掉停顿")
+        cursor += cue[2]
+        require("sha256" in row, p, "缺少整帧 WAV 哈希")
+        hashes.add(row["sha256"])
+    require(cursor == f["ms"], path + ".ms", "分句总时长与整帧时长不符")
+    require(len(hashes) == 1, path + ".alignment", "所有语义分句必须引用同一份整帧 WAV")
+
+
 def validate(path, draft, source):
     data = load(path)
     require(isinstance(data, dict), "$", "根节点应为对象")
     plan = "version" not in data and "name" in data
     version = data.get("version")
     if plan:
-        fields(data, "$", "name frames", "effects")
+        fields(data, "$", "name frames", "effects segments")
         require(nonblank(data["name"]), "$.name", "动作源名称不能为空")
     else:
-        fields(data, "$", "version title frames", "objective audio captionHoldMs")
+        fields(data, "$", "version title frames", "objective audio captionHoldMs audioMode")
+        require(data.get("audioMode", "cue") in ("cue", "frame"), "$.audioMode", "只支持 frame 或 cue")
+        if data.get("audioMode") == "frame":
+            require(nonblank(data.get("audio")), "$.audio", "缺少整帧音频目录")
         require(index(version) and version in (1, 2), "$.version", "仅支持 1 或 2")
         require(nonblank(data["title"]), "$.title", "课程名不能为空")
         for key in ("objective", "audio"):
@@ -238,6 +255,8 @@ def validate(path, draft, source):
     require(not draft or version == 1, "--draft", "只有配音前的 V1 讲稿可以跳过动画检查")
     frames = array(data["frames"], "$.frames")
     require(frames, "$.frames", "至少需要一帧")
+    if "segments" in data:
+        require(len(array(data["segments"], "$.segments")) == len(frames), "$.segments", "与动作帧数不一致")
     effects = data.get("effects", {})
     require(isinstance(effects, dict), "$.effects", "动作源推导应按帧号分组")
     for key in effects:
@@ -248,6 +267,11 @@ def validate(path, draft, source):
         original = load(source)
         require(isinstance(original, dict) and original.get("version") == 1, "--source", "需要原版 V1 课程")
         refs = array(original.get("frames"), "V1.frames")
+        if plan and "segments" in data:
+            require(original.get("audioMode") == "frame", "$.segments", "语义分句需要整帧录音")
+        if not plan:
+            require(data.get("audioMode", "cue") == original.get("audioMode", "cue"),
+                    "$.audioMode", "音频模式与原课不符")
         require(len(refs) == len(frames), "$.frames", f"当前有 {len(frames)} 帧，原课有 {len(refs)} 帧")
 
     still, errors = [], []
@@ -259,13 +283,24 @@ def validate(path, draft, source):
                 texts = check_frame(refs[i], f"V1.frames[{i}]", 1, True)
                 formulas = refs[i].get("formulas", [])
             if plan:
+                if "segments" in data:
+                    s = f"$.segments[{i}]"
+                    parts = array(data["segments"][i], s)
+                    require(parts and all(nonblank(t) and clean(t) for t in parts), s, "每段必须有可对齐的字词")
+                    if texts is not None:
+                        require("".join(parts) == "".join(t.strip() for t in texts), s, "分句拼接与整帧原文不一致")
+                    texts = parts
                 animated = check_actions(f, effects.get(str(i+1), []), p, f'$.effects["{i+1}"]', texts, formulas)
             else:
                 current = check_frame(f, p, version, draft)
+                whole = data.get("audioMode") == "frame"
                 if refs is not None:
-                    require(current == texts, p + ".cues", "句数、顺序或讲稿与原课不符")
+                    match = "".join(current) == "".join(t.strip() for t in texts) if whole else current == texts
+                    require(match, p + ".cues", "句序或讲稿与原课不符")
                     require(len(f.get("formulas", [])) == len(formulas), p + ".formulas", "公式数与原课不符")
                 if version == 2:
+                    if whole:
+                        check_frame_audio(f, p)
                     animated = check_actions(f["actions"], f.get("effects", []), p + ".actions", p + ".effects",
                                              current, f.get("formulas", []))
                 else:
